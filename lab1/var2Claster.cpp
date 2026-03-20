@@ -2,7 +2,6 @@
 #include <iostream>
 #include <mpi.h>
 #include <vector>
-#include <algorithm>
 
 const int N = 2100;
 const double EPSILON = 1e-5;
@@ -31,7 +30,7 @@ void matrixVectorMultiplyRing(const std::vector<double>& local_matrix,
     int next = (rank + 1) % num_procs;
     int prev = (rank - 1 + num_procs) % num_procs;
 
-    int max_rows = *std::max_element(counts.begin(), counts.end());
+    int max_rows = N / num_procs + 1;
 
     std::vector<double> send_buffer(max_rows, 0.0);
     std::vector<double> recv_buffer(max_rows, 0.0);
@@ -39,11 +38,9 @@ void matrixVectorMultiplyRing(const std::vector<double>& local_matrix,
     std::copy(local_x.begin(), local_x.end(), send_buffer.begin());
 
     for (int i = 0; i < num_procs; i++) {
-        // Определяем, от какого процесса текущие данные в send_buffer
         int source_proc = (rank - i + num_procs) % num_procs;
-        int source_size = counts[source_proc]; // реальный размер данных от source_proc
+        int source_size = counts[source_proc];
 
-        // Умножаем локальные строки на данные из send_buffer (только реальные элементы)
         for (int i = 0; i < local_rows; i++) {
             double sum = 0;
             for (int j = 0; j < source_size; j++) {
