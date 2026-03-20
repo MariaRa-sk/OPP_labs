@@ -152,12 +152,9 @@ int main(int argc, char** argv) {
     }
 
     double end_time = MPI_Wtime();
-    double local_time = end_time - start_time;
-    double max_time;
-    MPI_Reduce(&local_time, &max_time, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
 
     if (rank == 0) {
-        std::cout << "Time: " << max_time << " seconds" << std::endl;
+        std::cout << "Time: " << end_time - start_time << " seconds" << std::endl;
     }
 
     if (rank == 0) {
