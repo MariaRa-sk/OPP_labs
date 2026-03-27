@@ -106,6 +106,10 @@ int main() {
     else {
         std::cout << "Solution is correct" << std::endl;
     }
+    for (size_t i = 0; i < N; i += 200) {
+        std::cout << "x[" << i << "] = " << x[i] << std::endl;
+    }
+
 
     return 0;
 }
