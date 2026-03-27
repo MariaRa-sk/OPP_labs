@@ -20,15 +20,23 @@ void mulMatrixVector(const std::vector<double>& matrix,
     }
 }
 
+bool checkSolution(const std::vector<double>& x) {
+    bool is_correct = true;
+    #pragma omp parallel for reduction(&&:is_correct)
+    for (size_t i = 0; i < N; ++i) {
+        if (std::abs(x[i] - 1.0) > 1e-4) {
+            is_correct = false;
+        }
+    }
+    return is_correct;
+}
+
 int main() {
     std::vector<double> matrix(N * N);
     std::vector<double> vector(N, N + 1);
     std::vector<double> x(N, 0.0);
     std::vector<double> mul(N);
     std::vector<double> tmpRes(N);
-
-    int iter_count = 0;
-    bool finish = false;
 
     #pragma omp parallel for
     for (size_t i = 0; i < N; ++i) {
@@ -37,12 +45,15 @@ int main() {
         }
     }
 
+    int iter_count = 0;
+    bool finish = false;
+
     double start_time = omp_get_wtime();
 
-    double sum1 = 0;
-    double sum2 = 0;
+    double local_norm1 = 0;
+    double local_norm2 = 0;
 
-    #pragma omp parallel shared(sum1, sum2)
+    #pragma omp parallel shared(local_norm1, local_norm2)
     {
         while (!finish) {
             mulMatrixVector(matrix, x, mul);
@@ -54,29 +65,30 @@ int main() {
 
             #pragma omp single
             {
-                sum1 = 0;
-                sum2 = 0;
+                local_norm1 = 0;
+                local_norm2 = 0;
             }
 
-            #pragma omp for reduction(+:sum1)
+            #pragma omp for reduction(+:local_norm1)
             for (size_t i = 0; i < N; ++i) {
-                sum1 += tmpRes[i] * tmpRes[i];
+                local_norm1 += tmpRes[i] * tmpRes[i];
             }
 
-            #pragma omp for reduction(+:sum2)
+            #pragma omp for reduction(+:local_norm2)
             for (size_t i = 0; i < N; ++i) {
-                sum2 += vector[i] * vector[i];
+                local_norm2 += vector[i] * vector[i];
             }
 
             #pragma omp single
             {
-                double norm1 = sqrt(sum1);
-                double norm2 = sqrt(sum2);
+                double norm1 = sqrt(local_norm1);
+                double norm2 = sqrt(local_norm2);
 
                 if (norm1 / norm2 < EPSILON) {
                     finish = true;
+                } else {
+                    iter_count++;
                 }
-                iter_count++;
             }
 
             if (!finish) {
@@ -91,25 +103,18 @@ int main() {
     double end_time = omp_get_wtime();
 
     std::cout << "Count of iterations: " << iter_count << std::endl;
-    std::cout << "Time: " << (end_time - start_time) << " seconds" << std::endl;
+    std::cout << "Time: " << (end_time - start_time) << " sec" << std::endl;
 
-    bool is_correct = true;
-    for (size_t i = 0; i < N && is_correct; ++i) {
-        if (std::abs(x[i] - 1.0) > EPSILON) {
-            is_correct = false;
-        }
-    }
-
-    if (!is_correct) {
+    if (!checkSolution(x)) {
         std::cout << "Solution is wrong" << std::endl;
     }
     else {
         std::cout << "Solution is correct" << std::endl;
     }
+
     for (size_t i = 0; i < N; i += 200) {
         std::cout << "x[" << i << "] = " << x[i] << std::endl;
     }
-
 
     return 0;
 }
